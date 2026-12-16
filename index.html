@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>토목공학 시뮬레이터 - 시민을 위한 토목 설계</title>
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --bg-panel: #1e293b;
+      --text-light: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-blue: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-danger: #ef4444;
+      --accent-success: #10b981;
+      --accent-warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      word-break: keep-all;
+      user-select: none;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #1e293b, var(--bg-dark));
+      color: var(--text-light);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px;
+    }
+
+    #game-app {
+      width: 100%;
+      max-width: 1220px;
+      height: min(95dvh, 840px);
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .scene {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .scene.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+
+    .btn-primary {
+      background: var(--accent-blue);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-light);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .btn-success {
+      background: var(--accent-success);
+      color: #fff;
+    }
+
+    .btn-warn {
+      background: var(--accent-warn);
+      color: #0f172a;
+    }
+
+    /* 1. 타이틀 */
+    #scene-title {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background:
+        linear-gradient(rgba(59, 130, 246, 0.09) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59, 130, 246, 0.09) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    .title-card {
+      max-width: 660px;
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 24px;
+      padding: 36px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      align-items: center;
+    }
+
+    .title-card h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      color: #60a5fa;
+      line-height: 1.2;
+    }
+
+    .title-card p {
+      color: var(--text-muted);
+      font-size: 1rem;
+      line-height: 1.55;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 6px;
+    }
+
+    /* 2. 책상 / 결재함 */
+    .desk-layout {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 20px;
+      height: 100%;
+      align-content: center;
+    }
+
+    .calendar-box {
+      background: var(--bg-panel);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .calendar-box .month {
+      font-size: 3.4rem;
+      font-weight: 800;
+      color: #60a5fa;
+    }
+
+    .inbox-box {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-radius: 18px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .project-card {
+      background: #fff;
+      border-left: 6px solid var(--accent-danger);
+      border-radius: 12px;
+      padding: 18px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .project-card:hover {
+      border-left-color: var(--accent-blue);
+    }
+
+    .stage-pill-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .stage-pill {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+    }
+
+    .stage-pill.active {
+      background: #2563eb;
+      color: #fff;
+    }
+
+    .stage-pill.done {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    /* 3. 브리핑 */
+    .briefing-wrap {
+      margin: auto;
+      max-width: 820px;
+      width: 100%;
+      background: var(--bg-panel);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 20px;
+      padding: 24px;
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .mayor-box {
+      flex: 0 0 155px;
+      background: #0f172a;
+      border-radius: 16px;
+      padding: 14px;
+      text-align: center;
+      border: 1px solid rgba(96, 165, 250, 0.35);
+    }
+
+    .mayor-name {
+      margin-top: 8px;
+      font-weight: 700;
+      color: #93c5fd;
+      font-size: 0.95rem;
+    }
+
+    .dialogue-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .dialogue-text {
+      font-size: 1.08rem;
+      line-height: 1.65;
+      color: #f1f5f9;
+    }
+
+    .hint-box {
+      background: rgba(15, 23, 42, 0.65);
+      border-left: 4px solid var(--accent-warn);
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #fde68a;
+      line-height: 1.5;
+    }
+
+    /* 4. 블루프린트 설계 */
+    #scene-blueprint {
+      padding: 12px 16px;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .hud-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.92);
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      flex-shrink: 0;
+    }
+
+    .hud-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hud-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .hud-val {
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .mini-bar {
+      height: 7px;
+      background: #0f172a;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .mini-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.2s ease;
+    }
+
+    .board-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+      background: #0b1936;
+      border-radius: 14px;
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      overflow: hidden;
+    }
+
+    .scene-bg-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.44;
+      pointer-events: none;
+    }
+
+    .grid-board {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      grid-template-rows: repeat(10, 1fr);
+      width: min(100%, calc((100% - 16px) * 1.6));
+      aspect-ratio: 16 / 10;
+      max-height: calc(100% - 16px);
+      background: rgba(15, 23, 42, 0.38);
+      border: 2px solid rgba(147, 197, 253, 0.65);
+    }
+
+    .cell {
+      border: 1px dashed rgba(255, 255, 255, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+
+    .cell:hover {
+      outline: 1px solid #fff;
+    }
+
+    .cell.collapse-fall {
+      transform: translateY(48px) rotate(14deg);
+      opacity: 0;
+    }
+
+    .mat-soil { background: rgba(139, 90, 43, 0.92); color: #fff; }
+    .mat-wood { background: rgba(210, 180, 140, 0.96); color: #1e293b; }
+    .mat-concrete { background: rgba(156, 163, 175, 0.96); color: #0f172a; }
+    .mat-steel { background: rgba(71, 85, 105, 0.96); color: #fff; border: 1px solid #cbd5e1; }
+    .mat-asphalt { background: rgba(30, 41, 59, 0.96); color: #f8fafc; border: 1px solid #64748b; }
+    .mat-membrane { background: rgba(14, 165, 233, 0.92); color: #fff; }
+    .mat-bearing { background: rgba(245, 158, 11, 0.92); color: #0f172a; border: 1px solid #fef08a; }
+
+    .dock-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.96);
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      flex-wrap: wrap;
+    }
+
+    .tool-list {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .tool-btn {
+      background: #0f172a;
+      color: var(--text-light);
+      border: 2px solid transparent;
+      border-radius: 10px;
+      padding: 6px 9px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 74px;
+      font-size: 0.74rem;
+    }
+
+    .tool-btn.active {
+      border-color: #38bdf8;
+      background: #172554;
+    }
+
+    .tool-btn .price {
+      color: #fbbf24;
+      font-weight: 700;
+      font-size: 0.68rem;
+    }
+
+    .dock-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* 시뮬레이션 오버레이 */
+    .sim-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.88);
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      padding: 20px;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .sim-overlay.active { display: flex; }
+
+    .sim-overlay.quake {
+      animation: shake 0.14s infinite;
+    }
+
+    .weather-effect {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .weather-effect.rain {
+      opacity: 0.55;
+      background-image: repeating-linear-gradient(
+        105deg,
+        transparent 0px,
+        transparent 14px,
+        rgba(125, 211, 252, 0.55) 15px,
+        transparent 17px
+      );
+      animation: rainMove 0.35s linear infinite;
+    }
+
+    .weather-effect.wind {
+      opacity: 0.5;
+      background-image: repeating-linear-gradient(
+        0deg,
+        transparent 0px,
+        transparent 28px,
+        rgba(226, 232, 240, 0.35) 30px,
+        transparent 32px
+      );
+      animation: windMove 0.45s linear infinite;
+    }
+
+    @keyframes rainMove {
+      from { background-position: 0 0; }
+      to { background-position: -60px 160px; }
+    }
+
+    @keyframes windMove {
+      from { background-position: 0 0; }
+      to { background-position: 220px 0; }
+    }
+
+    @keyframes shake {
+      0% { transform: translate(0, 0); }
+      25% { transform: translate(-6px, 4px); }
+      50% { transform: translate(6px, -4px); }
+      75% { transform: translate(-4px, -3px); }
+      100% { transform: translate(0, 0); }
+    }
+
+    .sim-banner {
+      position: relative;
+      z-index: 2;
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .sim-sub {
+      position: relative;
+      z-index: 2;
+      color: #cbd5e1;
+      max-width: 560px;
+      line-height: 1.55;
+    }
+
+    /* 5. 결과 */
+    .result-box {
+      margin: auto;
+      max-width: 580px;
+      width: 100%;
+      background: var(--bg-panel);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 20px;
+      padding: 32px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .desk-layout { grid-template-columns: 1fr; }
+      .briefing-wrap { flex-direction: column; text-align: center; }
+      .hud-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-app">
+    <!-- 1. 타이틀 -->
+    <section id="scene-title" class="scene active">
+      <div class="title-card">
+        <h1>CIVIL ENGINEER</h1>
+        <p><strong>시민을 위한 토목 설계</strong> — 4월 집중호우, 5월 태풍, 6월 지진을 이겨내는 공공 인프라를 설계하세요.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="startNewGame()">새 프로젝트 시작</button>
+          <button class="btn btn-secondary" onclick="continueSavedGame()">이어서 결재하기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 책상 -->
+    <section id="scene-desk" class="scene">
+      <div class="desk-layout">
+        <div class="calendar-box">
+          <div style="font-size:0.9rem;color:#94a3b8;">회계연도 2026</div>
+          <div class="month" id="desk-month">4월</div>
+          <div style="font-size:0.9rem;color:#cbd5e1;" id="desk-status">결재 대기 중</div>
+          <div class="stage-pill-list" id="stage-pills" style="justify-content:center;"></div>
+        </div>
+        <div class="inbox-box">
+          <h3>결재 대기 서류 (Inbox)</h3>
+          <div id="desk-cards"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 브리핑 -->
+    <section id="scene-briefing" class="scene">
+      <div class="briefing-wrap">
+        <div class="mayor-box">
+          <svg width="96" height="96" viewBox="0 0 100 100" aria-label="시장님 일러스트">
+            <circle cx="50" cy="50" r="46" fill="#1e3a8a" />
+            <circle cx="50" cy="43" r="18" fill="#fed7aa" />
+            <path d="M32 36 Q50 20 68 36" fill="#94a3b8" />
+            <circle cx="44" cy="42" r="2.5" fill="#0f172a" />
+            <circle cx="56" cy="42" r="2.5" fill="#0f172a" />
+            <path d="M44 50 Q50 55 56 50" stroke="#7c2d12" stroke-width="2.5" fill="none" stroke-linecap="round" />
+            <path d="M26 84 Q50 64 74 84 Z" fill="#334155" />
+            <polygon points="50,68 46,80 54,80" fill="#ef4444" />
+          </svg>
+          <div class="mayor-name">시장님</div>
+        </div>
+        <div class="dialogue-area">
+          <h3 id="brief-title"></h3>
+          <p class="dialogue-text" id="brief-dialogue"></p>
+          <div class="hint-box" id="brief-hint"></div>
+          <div class="btn-row" style="justify-content:flex-start;">
+            <button class="btn btn-primary" onclick="openBlueprint()">도면 설계 시작</button>
+            <button class="btn btn-secondary" onclick="showScene('scene-desk')">서류함으로</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 도면 설계 -->
+    <section id="scene-blueprint" class="scene">
+      <div class="hud-bar">
+        <div class="hud-item">
+          <span class="hud-label">남은 예산</span>
+          <span class="hud-val" id="hud-budget" style="color:#fbbf24;">$5000</span>
+          <div class="mini-bar"><div class="mini-fill" id="bar-budget" style="background:#f59e0b;"></div></div>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">설계 안전성 (목표: <span id="hud-target">700</span>)</span>
+          <span class="hud-val" id="hud-safety" style="color:#34d399;">0</span>
+          <div class="mini-bar"><div class="mini-fill" id="bar-safety" style="background:#10b981;width:0%;"></div></div>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">남은 공기</span>
+          <span class="hud-val" id="hud-time" style="color:#60a5fa;">15일</span>
+          <div class="mini-bar"><div class="mini-fill" id="bar-time" style="background:#3b82f6;"></div></div>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">예상 기상 재난</span>
+          <span class="hud-val" id="hud-weather">집중호우</span>
+          <span style="font-size:0.75rem;color:#cbd5e1;" id="hud-synergy">시너지: 없음</span>
+        </div>
+      </div>
+
+      <div class="board-stage">
+        <svg id="stage-bg" class="scene-bg-svg" viewBox="0 0 800 500" preserveAspectRatio="none">
+          <rect width="800" height="500" fill="#1d4ed8" />
+          <polygon points="0,330 210,180 430,330" fill="#1e3a8a" />
+          <polygon points="320,330 560,160 800,330" fill="#172554" />
+          <rect x="0" y="330" width="800" height="170" fill="#0284c7" />
+        </svg>
+        <div class="grid-board" id="grid-board"></div>
+      </div>
+
+      <div class="dock-bar">
+        <div class="tool-list" id="tool-list"></div>
+        <div class="dock-actions">
+          <button class="btn btn-warn" onclick="autofillSample()">추천 도면</button>
+          <button class="btn btn-secondary" onclick="clearGrid()">초기화</button>
+          <button class="btn btn-success" onclick="runSimulation()">시공 및 기상 테스트</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 결과 -->
+    <section id="scene-result" class="scene">
+      <div class="result-box">
+        <h2 id="result-title">결재 완료</h2>
+        <p id="result-msg" style="line-height:1.65;color:#e2e8f0;"></p>
+        <div class="btn-row" id="result-buttons"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 기상 테스트 시뮬레이션 오버레이 -->
+  <div class="sim-overlay" id="sim-overlay">
+    <div class="weather-effect" id="weather-effect"></div>
+    <div class="sim-banner" id="sim-step-text">현장 시공 완료...</div>
+    <p class="sim-sub" id="sim-sub-text"></p>
+  </div>
+
+  <script>
+    const MATERIALS = {
+      soil: { id: 'soil', name: '일반 흙', short: '흙', price: 100, hp: 60, time: 1, cls: 'mat-soil', desc: '저렴하지만 물에 약함' },
+      wood: { id: 'wood', name: '목재', short: '목', price: 150, hp: 110, time: 1, cls: 'mat-wood', desc: '빠르지만 태풍 강풍에 취약' },
+      membrane: { id: 'membrane', name: '차수막', short: '막', price: 250, hp: 120, time: 1, cls: 'mat-membrane', desc: '물 침투 차단·인접 흙 보강(+100)' },
+      asphalt: { id: 'asphalt', name: '아스팔트', short: '아', price: 450, hp: 140, time: 2, cls: 'mat-asphalt', desc: '최상단 배치 시 빗물 차단' },
+      bearing: { id: 'bearing', name: '면진받침', short: '면', price: 600, hp: 320, time: 2, cls: 'mat-bearing', desc: '지진 진동 흡수·교각 하부 보강(+200)' },
+      concrete: { id: 'concrete', name: '콘크리트', short: '콘', price: 750, hp: 500, time: 3, cls: 'mat-concrete', desc: '철골과 만나면 RC +300' },
+      steel: { id: 'steel', name: '철골', short: '철', price: 1100, hp: 450, time: 3, cls: 'mat-steel', desc: '지진 진동 저항 및 RC 시너지' }
+    };
+
+    const STAGES = [
+      {
+        month: '4월',
+        title: '긴급 공사: 붕괴 위험 하천 제방 보강',
+        weatherName: '집중호우',
+        weather: 'heavy_rain',
+        budget: 5000,
+        time: 15,
+        targetSafety: 700,
+        dialogue: '"이번 하천 제방 공사는 자네가 맡아주게. 곧 집중호우가 온다고 하니 튼튼하게 지어야 할 거야. 흙이 쓸려가지 않게 위를 잘 막아주게나."',
+        hint: '공략: 흙을 썼다면 맨 윗줄(0번 행)에 아스팔트나 차수막을 덮어 빗물 유실을 막으세요.'
+      },
+      {
+        month: '5월',
+        title: '신규 공사: 해안가 고가 도로 건설',
+        weatherName: '강풍 및 태풍',
+        weather: 'typhoon',
+        budget: 8000,
+        time: 20,
+        targetSafety: 1300,
+        dialogue: '"이번엔 바닷가 쪽에 높은 도로를 올려야 하네. 바닷바람이 엄청날 텐데, 약한 나무 지지대 같은 걸 썼다간 다 부러지고 날아갈 걸세."',
+        hint: '공략: 목재 자재는 태풍에 부러집니다. 콘크리트·철골과 하단 기초 타설 시너지(+10%)를 활용하세요.'
+      },
+      {
+        month: '6월',
+        title: '특수 공사: 단층대 위 대형 교량',
+        weatherName: '강도 6.5 지진',
+        weather: 'earthquake',
+        budget: 12000,
+        time: 25,
+        targetSafety: 2000,
+        dialogue: '"이 지역은 지진이 잦은 곳이라네. 콘크리트만 쓰면 진동을 못 버티고 깨질 수 있으니 철골이나 면진받침을 함께 배치하게나!"',
+        hint: '공략: 콘크리트와 철골을 함께 쓰면 RC 시너지(+300)가 발생하고, 면진받침을 상판 아래 두면 내진 보강(+200)이 됩니다.'
+      }
+    ];
+
+    const ROWS = 10;
+    const COLS = 16;
+    let stageIdx = 0;
+    let completedStages = [];
+    let selectedTool = 'soil';
+    let isPointerDown = false;
+    let grid = [];
+    let stats = { budget: 0, maxBudget: 5000, safety: 0, targetSafety: 700, time: 0, maxTime: 15, weather: 'heavy_rain' };
+
+    function showScene(id) {
+      document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem('civil_eng_state_2026', JSON.stringify({
+          stageIdx,
+          completedStages
+        }));
+      } catch (e) {}
+    }
+
+    function continueSavedGame() {
+      try {
+        const raw = localStorage.getItem('civil_eng_state_2026');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          stageIdx = Math.min(Number(parsed.stageIdx) || 0, STAGES.length);
+          completedStages = Array.isArray(parsed.completedStages) ? parsed.completedStages : [];
+          loadDesk();
+          return;
+        }
+      } catch (e) {}
+      alert('저장된 결재 기록이 없습니다. 새 프로젝트로 시작해 주세요.');
+    }
+
+    function startNewGame() {
+      stageIdx = 0;
+      completedStages = [];
+      saveProgress();
+      loadDesk();
+    }
+
+    function selectStageDirect(idx) {
+      stageIdx = idx;
+      saveProgress();
+      loadDesk();
+    }
+
+    function loadDesk() {
+      const pillsEl = document.getElementById('stage-pills');
+      pillsEl.innerHTML = STAGES.map((s, i) => {
+        const doneCls = completedStages.includes(i) ? ' done' : '';
+        const activeCls = i === stageIdx ? ' active' : '';
+        return `<button class="stage-pill${doneCls}${activeCls}" onclick="selectStageDirect(${i})">${s.month}${completedStages.includes(i) ? ' ✓' : ''}</button>`;
+      }).join('');
+
+      if (stageIdx >= STAGES.length) {
+        document.getElementById('desk-month').textContent = '완료';
+        document.getElementById('desk-status').textContent = `승인 완료 ${completedStages.length} / ${STAGES.length}건`;
+        document.getElementById('desk-cards').innerHTML = `
+          <div class="project-card" style="border-left-color:#10b981;cursor:default;">
+            <h4>모든 토목 프로젝트를 성공적으로 완수했습니다!</h4>
+            <p>4월 집중호우, 5월 태풍, 6월 지진까지 모든 재난을 대비한 공공 인프라를 완성했습니다.</p>
+            <div style="margin-top:8px;"><button class="btn btn-primary" onclick="startNewGame()">처음부터 다시 하기</button></div>
+          </div>
+        `;
+        showScene('scene-desk');
+        return;
+      }
+
+      const st = STAGES[stageIdx];
+      document.getElementById('desk-month').textContent = st.month;
+      document.getElementById('desk-status').textContent = `승인 완료 ${completedStages.length} / ${STAGES.length}건`;
+      document.getElementById('desk-cards').innerHTML = `
+        <div class="project-card" onclick="openBriefing()">
+          <div style="font-size:0.8rem;color:#dc2626;font-weight:700;">긴급 결재 안건 · 클릭하여 브리핑 열기</div>
+          <h4 style="font-size:1.15rem;">${st.title}</h4>
+          <p style="font-size:0.9rem;color:#334155;">예상 기상: <strong>${st.weatherName}</strong> | 마감 공기: <strong>${st.time}일</strong> | 예산: <strong>$${st.budget}</strong> | 목표 안전성: <strong>${st.targetSafety}</strong></p>
+        </div>
+      `;
+      showScene('scene-desk');
+    }
+
+    function openBriefing() {
+      const st = STAGES[stageIdx];
+      document.getElementById('brief-title').textContent = `${st.month} — ${st.title}`;
+      document.getElementById('brief-dialogue').textContent = st.dialogue;
+      document.getElementById('brief-hint').textContent = st.hint;
+      showScene('scene-briefing');
+    }
+
+    function updateStageBackground(weather) {
+      const svg = document.getElementById('stage-bg');
+      if (weather === 'heavy_rain') {
+        svg.innerHTML = `
+          <rect width="800" height="500" fill="#1e3a8a" />
+          <polygon points="0,320 220,170 430,320" fill="#1d4ed8" />
+          <polygon points="340,320 590,150 800,320" fill="#1e40af" />
+          <rect x="0" y="320" width="800" height="180" fill="#0284c7" />
+          <circle cx="140" cy="95" r="32" fill="#38bdf8" opacity="0.25" />
+        `;
+      } else if (weather === 'typhoon') {
+        svg.innerHTML = `
+          <rect width="800" height="500" fill="#0f172a" />
+          <rect x="0" y="310" width="800" height="190" fill="#0369a1" />
+          <polygon points="0,260 190,260 240,330 0,330" fill="#334155" />
+          <rect x="75" y="150" width="24" height="110" fill="#f8fafc" />
+          <rect x="75" y="170" width="24" height="22" fill="#ef4444" />
+        `;
+      } else {
+        svg.innerHTML = `
+          <rect width="800" height="500" fill="#1e293b" />
+          <polygon points="0,240 240,240 330,500 0,500" fill="#475569" />
+          <polygon points="800,240 560,240 470,500 800,500" fill="#334155" />
+          <polyline points="390,120 415,240 385,360 410,500" stroke="#f59e0b" stroke-width="3" stroke-dasharray="8 6" fill="none" />
+        `;
+      }
+    }
+
+    function openBlueprint() {
+      const st = STAGES[stageIdx];
+      stats = {
+        budget: st.budget,
+        maxBudget: st.budget,
+        time: st.time,
+        maxTime: st.time,
+        targetSafety: st.targetSafety,
+        weather: st.weather,
+        safety: 0
+      };
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      selectedTool = 'soil';
+      updateStageBackground(st.weather);
+      buildToolbar();
+      buildGrid();
+      recalcStats();
+      showScene('scene-blueprint');
+    }
+
+    function buildToolbar() {
+      const wrap = document.getElementById('tool-list');
+      wrap.innerHTML = '';
+      Object.values(MATERIALS).forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'tool-btn' + (selectedTool === m.id ? ' active' : '');
+        btn.title = `${m.name} | 내구 ${m.hp} | 공기 ${m.time}일 | ${m.desc}`;
+        btn.innerHTML = `<span>${m.name}</span><span class="price">$${m.price} · ${m.time}일</span>`;
+        btn.onclick = () => {
+          selectedTool = m.id;
+          refreshToolSelection();
+        };
+        wrap.appendChild(btn);
+      });
+
+      const eraser = document.createElement('button');
+      eraser.className = 'tool-btn' + (selectedTool === 'eraser' ? ' active' : '');
+      eraser.title = '선택한 칸의 자재를 철거하고 예산·공기를 돌려받습니다.';
+      eraser.innerHTML = `<span>지우개</span><span class="price" style="color:#93c5fd;">회수</span>`;
+      eraser.onclick = () => {
+        selectedTool = 'eraser';
+        refreshToolSelection();
+      };
+      wrap.appendChild(eraser);
+    }
+
+    function refreshToolSelection() {
+      const btns = document.querySelectorAll('.tool-btn');
+      const keys = [...Object.keys(MATERIALS), 'eraser'];
+      btns.forEach((b, i) => b.classList.toggle('active', keys[i] === selectedTool));
+    }
+
+    function buildGrid() {
+      const board = document.getElementById('grid-board');
+      board.innerHTML = '';
+      window.addEventListener('pointerup', () => { isPointerDown = false; });
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.onpointerdown = (e) => {
+            e.preventDefault();
+            if (e.button === 2) {
+              setCell(r, c, null);
+              return;
+            }
+            isPointerDown = true;
+            applySelectedTool(r, c);
+          };
+          cell.onpointerenter = () => {
+            if (isPointerDown) applySelectedTool(r, c);
+          };
+          cell.oncontextmenu = (e) => {
+            e.preventDefault();
+            setCell(r, c, null);
+          };
+          board.appendChild(cell);
+        }
+      }
+    }
+
+    function applySelectedTool(r, c) {
+      if (selectedTool === 'eraser') {
+        setCell(r, c, null);
+      } else {
+        setCell(r, c, selectedTool);
+      }
+    }
+
+    function setCell(r, c, matId) {
+      grid[r][c] = matId;
+      const cell = document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+      cell.className = 'cell' + (matId ? ` ${MATERIALS[matId].cls}` : '');
+      cell.textContent = matId ? MATERIALS[matId].short : '';
+      recalcStats();
+    }
+
+    function clearGrid() {
+      grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      document.querySelectorAll('.cell').forEach(cell => {
+        cell.className = 'cell';
+        cell.textContent = '';
+      });
+      recalcStats();
+    }
+
+    function autofillSample() {
+      clearGrid();
+      const w = STAGES[stageIdx].weather;
+      if (w === 'heavy_rain') {
+        for (let c = 4; c <= 11; c++) {
+          setCell(0, c, 'asphalt');
+          setCell(1, c, 'soil');
+          setCell(2, c, 'soil');
+        }
+        setCell(9, 6, 'concrete');
+        setCell(9, 7, 'concrete');
+        setCell(9, 8, 'concrete');
+      } else if (w === 'typhoon') {
+        for (let c = 3; c <= 12; c++) {
+          setCell(4, c, 'concrete');
+        }
+        for (let r = 5; r <= 9; r++) {
+          setCell(r, 4, 'concrete');
+          setCell(r, 11, 'concrete');
+        }
+        setCell(9, 5, 'concrete');
+        setCell(9, 6, 'concrete');
+        setCell(9, 7, 'concrete');
+      } else {
+        for (let c = 2; c <= 13; c++) {
+          setCell(3, c, 'concrete');
+          if (c % 2 === 0) setCell(4, c, 'bearing');
+        }
+        for (let r = 5; r <= 9; r++) {
+          setCell(r, 4, 'concrete');
+          setCell(r, 5, 'steel');
+          setCell(r, 10, 'concrete');
+          setCell(r, 11, 'steel');
+        }
+        setCell(9, 6, 'concrete');
+        setCell(9, 7, 'concrete');
+        setCell(9, 8, 'concrete');
+      }
+    }
+
+    function recalcStats() {
+      let usedBudget = 0;
+      let usedTime = 0;
+      let baseSafety = 0;
+      let rcBonus = 0;
+      let membraneBonus = 0;
+      let bearingBonus = 0;
+      let foundationCount = 0;
+      const synergeticLabels = [];
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const id = grid[r][c];
+          if (!id) continue;
+          const m = MATERIALS[id];
+          usedBudget += m.price;
+          usedTime += m.time;
+          baseSafety += m.hp;
+
+          if (id === 'concrete') {
+            const nearSteel =
+              (r > 0 && grid[r - 1][c] === 'steel') ||
+              (r < ROWS - 1 && grid[r + 1][c] === 'steel') ||
+              (c > 0 && grid[r][c - 1] === 'steel') ||
+              (c < COLS - 1 && grid[r][c + 1] === 'steel');
+            if (nearSteel) rcBonus += 300;
+          }
+
+          if (id === 'membrane') {
+            const nearSoil =
+              (r > 0 && grid[r - 1][c] === 'soil') ||
+              (r < ROWS - 1 && grid[r + 1][c] === 'soil') ||
+              (c > 0 && grid[r][c - 1] === 'soil') ||
+              (c < COLS - 1 && grid[r][c + 1] === 'soil');
+            if (nearSoil) membraneBonus += 100;
+          }
+
+          if (id === 'bearing') {
+            const nearConcrete =
+              (r > 0 && grid[r - 1][c] === 'concrete') ||
+              (r < ROWS - 1 && grid[r + 1][c] === 'concrete');
+            if (nearConcrete) bearingBonus += 200;
+          }
+
+          if (r === ROWS - 1 && id === 'concrete') {
+            foundationCount++;
+          }
+        }
+      }
+
+      let totalSafety = baseSafety + rcBonus + membraneBonus + bearingBonus;
+      if (foundationCount >= 3) {
+        totalSafety = Math.floor(totalSafety * 1.1);
+        synergeticLabels.push('기초타설 +10%');
+      }
+      if (rcBonus > 0) synergeticLabels.push(`RC +${rcBonus}`);
+      if (membraneBonus > 0) synergeticLabels.push(`차수 +${membraneBonus}`);
+      if (bearingBonus > 0) synergeticLabels.push(`면진 +${bearingBonus}`);
+
+      stats.budget = stats.maxBudget - usedBudget;
+      stats.time = stats.maxTime - usedTime;
+      stats.safety = totalSafety;
+
+      document.getElementById('hud-budget').textContent = `$${stats.budget}`;
+      document.getElementById('hud-budget').style.color = stats.budget < 0 ? '#f87171' : '#fbbf24';
+      document.getElementById('bar-budget').style.width = `${Math.max(0, Math.min(100, (stats.budget / stats.maxBudget) * 100))}%`;
+
+      document.getElementById('hud-safety').textContent = `${stats.safety}`;
+      document.getElementById('hud-target').textContent = `${stats.targetSafety}`;
+      document.getElementById('bar-safety').style.width = `${Math.max(0, Math.min(100, (stats.safety / stats.targetSafety) * 100))}%`;
+
+      document.getElementById('hud-time').textContent = `${stats.time}일`;
+      document.getElementById('hud-time').style.color = stats.time < 0 ? '#f87171' : '#60a5fa';
+      document.getElementById('bar-time').style.width = `${Math.max(0, Math.min(100, (stats.time / stats.maxTime) * 100))}%`;
+
+      document.getElementById('hud-weather').textContent = STAGES[stageIdx].weatherName;
+      document.getElementById('hud-synergy').textContent = synergeticLabels.length ? `시너지: ${synergeticLabels.join(', ')}` : '시너지: 없음';
+    }
+
+    function evaluateDesign() {
+      if (stats.budget < 0) {
+        return { ok: false, failType: 'budget', title: '결재 반려: 예산 초과', msg: '배정된 예산을 초과하여 공사를 발주할 수 없습니다.' };
+      }
+      if (stats.time < 0) {
+        return { ok: false, failType: 'time', title: '결재 반려: 공기 지연', msg: '마감 공기를 넘겨 공사 일정을 맞출 수 없습니다.' };
+      }
+      if (stats.safety < stats.targetSafety) {
+        return { ok: false, failType: 'safety', title: '결재 반려: 안전성 미달', msg: `설계 안전성(${stats.safety})이 목표치(${stats.targetSafety})에 미치지 못했습니다.` };
+      }
+
+      let hasSoil = false;
+      let hasTopWaterCover = false;
+      let hasWood = false;
+      let concreteCount = 0;
+      let steelCount = 0;
+      let bearingCount = 0;
+      let blockCount = 0;
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const id = grid[r][c];
+          if (!id) continue;
+          blockCount++;
+          if (id === 'soil') hasSoil = true;
+          if ((id === 'asphalt' || id === 'membrane') && r === 0) hasTopWaterCover = true;
+          if (id === 'wood') hasWood = true;
+          if (id === 'concrete') concreteCount++;
+          if (id === 'steel') steelCount++;
+          if (id === 'bearing') bearingCount++;
+        }
+      }
+
+      if (blockCount === 0) {
+        return { ok: false, failType: 'empty', title: '결재 반려: 도면 미작성', msg: '도면에 구조물 자재를 배치해 주세요.' };
+      }
+
+      if (stats.weather === 'heavy_rain' && hasSoil && !hasTopWaterCover) {
+        return { ok: false, failType: 'rain_soil', title: '붕괴 사고: 집중호우 유실', msg: '상단에 아스팔트나 차수막 덮개가 없어 빗물이 스며들며 흙 제방이 유실되었습니다.' };
+      }
+      if (stats.weather === 'typhoon' && hasWood) {
+        return { ok: false, failType: 'typhoon_wood', title: '붕괴 사고: 태풍 강풍 파손', msg: '목재 자재가 강풍 하중을 견디지 못하고 파손되었습니다.' };
+      }
+      if (stats.weather === 'earthquake' && concreteCount > 0 && steelCount === 0 && bearingCount === 0) {
+        return { ok: false, failType: 'quake_concrete', title: '붕괴 사고: 지진 균열 붕괴', msg: '철골이나 면진받침 보강 없는 콘크리트 구조물이 강도 6.5 지진 진동을 이기지 못했습니다.' };
+      }
+
+      return { ok: true, title: '결재 완료: 시공 승인', msg: `${STAGES[stageIdx].weatherName} 조건을 안전하게 통과하여 공사가 승인되었습니다!` };
+    }
+
+    function animateCollapseCells(failType) {
+      document.querySelectorAll('.cell').forEach(cell => {
+        const r = Number(cell.dataset.r);
+        const c = Number(cell.dataset.c);
+        const id = grid[r][c];
+        if (!id) return;
+        const shouldFall =
+          (failType === 'rain_soil' && id === 'soil') ||
+          (failType === 'typhoon_wood' && id === 'wood') ||
+          (failType === 'quake_concrete' && id === 'concrete') ||
+          (failType === 'safety');
+        if (shouldFall) cell.classList.add('collapse-fall');
+      });
+    }
+
+    function runSimulation() {
+      const verdict = evaluateDesign();
+      const overlay = document.getElementById('sim-overlay');
+      const fx = document.getElementById('weather-effect');
+      const stepText = document.getElementById('sim-step-text');
+      const subText = document.getElementById('sim-sub-text');
+
+      fx.className = 'weather-effect';
+      overlay.classList.remove('quake');
+      overlay.classList.add('active');
+
+      stepText.textContent = '1단계 · 현장 구조물 시공 및 하중 점검 중...';
+      subText.textContent = `투입 안전성 ${stats.safety} / 목표 ${stats.targetSafety}`;
+
+      setTimeout(() => {
+        stepText.textContent = `2단계 · ${STAGES[stageIdx].weatherName} 기상 테스트 진행 중...`;
+        subText.textContent = '구조물 변형 및 외력 저항을 시뮬레이션하고 있습니다.';
+        if (stats.weather === 'heavy_rain') fx.classList.add('rain');
+        else if (stats.weather === 'typhoon') fx.classList.add('wind');
+        else if (stats.weather === 'earthquake') overlay.classList.add('quake');
+      }, 950);
+
+      setTimeout(() => {
+        if (!verdict.ok && verdict.failType) {
+          animateCollapseCells(verdict.failType);
+        }
+        overlay.classList.remove('active', 'quake');
+        fx.className = 'weather-effect';
+        showResult(verdict);
+      }, 2000);
+    }
+
+    function showResult(verdict) {
+      const titleEl = document.getElementById('result-title');
+      const msgEl = document.getElementById('result-msg');
+      const btnsEl = document.getElementById('result-buttons');
+
+      titleEl.textContent = verdict.title;
+      titleEl.style.color = verdict.ok ? '#34d399' : '#f87171';
+      msgEl.textContent = verdict.msg;
+
+      if (verdict.ok) {
+        if (!completedStages.includes(stageIdx)) {
+          completedStages.push(stageIdx);
+        }
+        saveProgress();
+        btnsEl.innerHTML = `<button class="btn btn-primary" onclick="goNextStage()">다음 달로 넘어가기</button>`;
+      } else {
+        btnsEl.innerHTML = `
+          <button class="btn btn-primary" onclick="showScene('scene-blueprint')">도면 수정하여 재도전</button>
+          <button class="btn btn-secondary" onclick="showScene('scene-desk')">서류함으로</button>
+        `;
+      }
+      showScene('scene-result');
+    }
+
+    function goNextStage() {
+      stageIdx++;
+      saveProgress();
+      loadDesk();
+    }
+  </script>
+</body>
+</html>
